@@ -8,26 +8,39 @@ class SafeStorage {
   private useInMemory = false;
 
   constructor(type: StorageType = 'local') {
+    this.useInMemory = false;
+    this.storage = null;
+    
     try {
       // Verificar si estamos en un entorno de navegador
-      if (typeof window === 'undefined') {
-        this.useInMemory = true;
-        return;
+      if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
+        throw new Error('Entorno de navegador no detectado');
+      }
+
+      // Verificar si estamos en modo file://
+      if (window.location.protocol === 'file:') {
+        throw new Error('El protocolo file:// no soporta localStorage');
       }
 
       // Intentar acceder al almacenamiento
       this.storage = type === 'local' ? window.localStorage : window.sessionStorage;
       
       // Probar el almacenamiento
-      const testKey = '__test__';
-      this.storage.setItem(testKey, testKey);
-      if (this.storage.getItem(testKey) !== testKey) {
-        throw new Error('Storage test failed');
+      const testKey = `__test_${Date.now()}__`;
+      try {
+        this.storage.setItem(testKey, testKey);
+        if (this.storage.getItem(testKey) !== testKey) {
+          throw new Error('Storage test failed');
+        }
+        this.storage.removeItem(testKey);
+      } catch (testError) {
+        console.warn('Prueba de almacenamiento fallida, usando memoria', testError);
+        throw testError; // Forzar el uso de memoria
       }
-      this.storage.removeItem(testKey);
     } catch (e) {
-      console.warn(`${type}Storage no está disponible, usando almacenamiento en memoria`, e);
+      console.warn(`${type}Storage no está disponible, usando almacenamiento en memoria. Razón:`, e);
       this.storage = null;
+      this.useInMemory = true;
       this.useInMemory = true;
     }
   }
